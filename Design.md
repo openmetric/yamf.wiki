@@ -12,13 +12,15 @@ As dependency, an MQ and SQL server is needed. SQL server is used for storing ru
 
 ## `Task`
 
+A `Task` defines what to do.
+
 ```go
 type Task struct {
     // type of the task, currently only "graphite" is planned
     //   * graphite: performs a graphite render query and check the response data
     Type string
 
-    // if type is graphite, ``Graphite`` is detail of the query and threshold
+    // if ``Type`` is graphite, then the details is attached as ``GraphiteTask``
     GraphiteTask GraphiteTask
 
     // when an executor fetches a task, it should check if current time is beyond ``Expiration``,
@@ -30,11 +32,106 @@ type Task struct {
     // graphite api, and executor should not dead waiting, and abort the task on timeout.
     Timeout time.Duration
 
-    // Description of the Rule (which generated this Task)
-    Description string
+    // Metadata passed from ``Rule`` and further passed on to ``Event``
+    Metadata map[string]string
 
     // RuleID of the Rule which generated  this Task, it is useless for the task, but can be passed in ``Event``,
     // and ``Event``s' consumer may found it useful.
     RuleID int
+}
+
+type GraphiteTask struct {
+    // passed as "target=$Query" in api request
+    Query string
+
+    // passed as "from=$From&until=$Until" in api request
+    From  string
+    Until string
+
+    // pattern used to extract data from graphite api response.
+    // `MetaPattern` is a regular expression with named capture groups, a `target` is ignored if not matching MetaPattern.
+    // if MetaPattern is empty, then no metadata is extracted and all returned ``target``s are checked.
+    // Extracted pattern is merged with Rule.Metadata and passed on to emitted Event.
+    // Example:
+    //   pattern: "^(?P<resource_type>[^.]+)\.(?P<host>[^.]+)\.[^.]+\.user$"
+    //   * "pm.server1.cpu.user" matches, with: resource_type=pm, host=server1
+    //   * "pm.server2.cpu.user" matches, with: resource_type=pm, host=server2
+    //   * "pm.server3.cpu.idle" does not match, and ignored (no further threshold checking)
+    MetaPattern string
+
+    // threshold of warning and critical, must be in the following forms:
+    //   "> 1.0", ">= 1.0", "== 1.0", "<=1.0", "<1.0", "== nil", "!= nil"
+    // the last value of a series is used as left operand.
+    // Edge cases:
+    // * if last value is nil but expression is not nil related, Unknown is returned;
+    // Evaluation order:
+    // * evaluate critical expression, next if not satasified
+    // * evaluate warning expression
+    CriticalExpr string
+    WarningExpr  string
+
+    // --------
+    //   The following options are not to be implemented for first release
+    // --------
+
+    // specify graphite api url, so we can query different graphite instances.
+    EndpointUrl string
+}
+
+// Later, we could implement other types of tasks, like `ElasticsearchTask`, `OpenTSDBTask`, etc.
+```
+
+## `Rule`
+
+A `Rule` contains a `Task`, and defines how to schedule the task.
+
+```go
+type Rule struct {
+    // the following fields are copied to generated ``Task`` as is. 
+    Type         string
+    GraphiteTask GraphiteTask
+
+    // at which interval tasks should be generated
+    Interval time.Duration
+
+    // it is transposed to ``Expiration`` field in ``Rule``.
+    Timeout time.Duration
+
+    // a Rule can be paused, so that no tasks are generated
+    Paused bool
+
+    // Metadata to be passed on to ``Task`` and further ``Event``
+    Metadata map[string]string
+}
+```
+
+## `Event`
+
+A ``Task`` could yield multiple `Event`s, if the corresponding graphite query returns multiple `target`s.
+
+```go
+type Event struct {
+    // level of the event, could be one of: ok, unknown, warning, critical
+    Level string
+
+    // Metadata specified in `Rule` and produced during `Task` execution.
+    Metadata map[string]string
+}
+```
+
+## `Metadata`
+
+Metadata is a freely composed dictionary, it is usually useful during event processing (which is currently out of YAMF's scope). However, these fields are supposed present in specific situations.
+
+```javascript
+{
+    // always specify it while creating `Rule`
+    "description": "description or title of this check rule",
+
+    // if Task type is graphite, this is the computed current value
+    "current_value": "0.1", 
+    // and the compare expressions
+    "critical_expr": ">80",
+    "warning_expr": ">60",
 }
 ```
