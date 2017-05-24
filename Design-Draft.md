@@ -1,3 +1,5 @@
+**NOTE** all structs listed in this page are just draft pseudo-code, and may be different from real implementation.
+
 # Components
 
 There are two major components in YAMF, Task Scheduler and Task Executor.
