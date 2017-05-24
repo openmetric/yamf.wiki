@@ -163,3 +163,14 @@ The emitting methods and corresponding configuration is available via configurat
 ## Direct Event Receiver
 
 This component is supposed to accept outside pushed events and normalize to unified `Event` struct. So it can have multiple listeners, like snmptrap, http, etc. 
+
+# Implementation Language
+
+Due to the fact that we have to get this framework working in a very short time, and team members have different language tastes, we may mix different language for different components in the first release. And later at a appropriate time rewrite all components using golang.
+
+* Task Scheduler would be implemented in golang
+* Task Executor would first be implemented in Java
+* Direct Event Receiver would first be implemented in Java
+
+* MQ: after discussion, we choose RabbitMQ for the first release. We may switch to other MQ or support multiple MQ later.
+* DB: we choose postgresql.
