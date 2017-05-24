@@ -135,3 +135,29 @@ Metadata is a freely composed dictionary, it is usually useful during event proc
     "warning_expr": ">60",
 }
 ```
+
+# Interfaces
+
+## Task scheduler
+
+Task scheduler exposes an http api for manipulating rules:
+
+* ``GET /rules/`` list all rules
+* ``POST /rules/`` create a rule
+* ``GET /rules/(:id)/`` get a rule
+* ``PUT /rules/(:id)/`` update a rule
+* ``DELETE /rules/(:id)/`` delete a rule
+
+## Task executor
+
+Task executor does not expose any interface. It can support multiple methods of emitting events.
+
+* LogFile: emit events to log file
+* HTTP Post: emit events to an http endpoint
+* MQ: publish events to a MQ
+
+The emitting methods and corresponding configuration is available via configuration file.
+
+## Direct Event Receiver
+
+This component is supposed to accept outside pushed events and normalize to unified `Event` struct. So it can have multiple listeners, like snmptrap, http, etc. 
