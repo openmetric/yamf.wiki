@@ -174,3 +174,13 @@ Due to the fact that we have to get this framework working in a very short time,
 
 * MQ: after discussion, we choose RabbitMQ for the first release. We may switch to other MQ or support multiple MQ later.
 * DB: we choose postgresql.
+
+All code will be put in this single project, each component sits in its own directory. Later, when we rewrite everything with go, the structure may be re-organized, since components share the same data structs.
+
+```
+/--
+  |- scheduler/      -- task scheduler
+  |- executor/       -- task executor
+  |- directreceiver/ -- direct event receiver
+  |- docs/
+```
